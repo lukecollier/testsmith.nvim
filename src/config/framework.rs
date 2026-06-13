@@ -4,11 +4,14 @@ use crate::error::TestsmithError;
 /// Validate that a language/framework combination is valid
 pub fn is_valid_combination(language: Language, framework: Framework) -> bool {
     match language {
-        Language::Java => matches!(framework, Framework::JUnit | Framework::JUnit4 | Framework::TestNG),
+        Language::Java => matches!(
+            framework,
+            Framework::JUnit | Framework::JUnit4 | Framework::TestNG
+        ),
         Language::Rust => matches!(framework, Framework::Native),
         Language::Python => matches!(framework, Framework::Pytest),
         Language::JavaScript => matches!(framework, Framework::Jest),
-        Language::TypeScript => matches!(framework, Framework::Jest),
+        Language::TypeScript => matches!(framework, Framework::Jest | Framework::Vitest),
     }
 }
 
@@ -34,7 +37,7 @@ pub fn supported_frameworks_for_language(language: Language) -> Vec<Framework> {
         Language::Rust => vec![Framework::Native],
         Language::Python => vec![Framework::Pytest],
         Language::JavaScript => vec![Framework::Jest],
-        Language::TypeScript => vec![Framework::Jest],
+        Language::TypeScript => vec![Framework::Jest, Framework::Vitest],
     }
 }
 
@@ -89,5 +92,20 @@ mod tests {
         assert!(frameworks.contains(&Framework::JUnit));
         assert!(frameworks.contains(&Framework::JUnit4));
         assert!(frameworks.contains(&Framework::TestNG));
+    }
+
+    #[test]
+    fn test_typescript_vitest_valid() {
+        assert!(is_valid_combination(
+            Language::TypeScript,
+            Framework::Vitest
+        ));
+    }
+
+    #[test]
+    fn test_supported_frameworks_typescript() {
+        let frameworks = supported_frameworks_for_language(Language::TypeScript);
+        assert!(frameworks.contains(&Framework::Jest));
+        assert!(frameworks.contains(&Framework::Vitest));
     }
 }

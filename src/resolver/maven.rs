@@ -45,17 +45,16 @@ impl MavenResolver {
                 reason: "File has no name".to_string(),
             })?;
 
-        let file_name_str = file_name.to_str().ok_or_else(|| TestsmithError::InvalidPath {
-            path: source_path.to_path_buf(),
-            reason: "Filename contains invalid UTF-8".to_string(),
-        })?;
+        let file_name_str = file_name
+            .to_str()
+            .ok_or_else(|| TestsmithError::InvalidPath {
+                path: source_path.to_path_buf(),
+                reason: "Filename contains invalid UTF-8".to_string(),
+            })?;
 
         // Extract extension
         let (base_name, extension) = if let Some(dot_idx) = file_name_str.rfind('.') {
-            (
-                &file_name_str[..dot_idx],
-                &file_name_str[dot_idx..],
-            )
+            (&file_name_str[..dot_idx], &file_name_str[dot_idx..])
         } else {
             (file_name_str, "")
         };

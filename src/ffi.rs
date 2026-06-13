@@ -2,11 +2,10 @@
 ///
 /// This module provides C-compatible functions that can be called via Lua FFI
 /// All memory is managed by the caller to ensure safety and compatibility
-
 use crate::cli::{Framework, StructureType};
-use crate::file_ops::FileSystem;
-use crate::generator::{generate, GeneratorOptions};
 use crate::config::language as config_language;
+use crate::file_ops::FileSystem;
+use crate::generator::{GeneratorOptions, generate};
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
 use std::path::Path;
@@ -36,7 +35,8 @@ impl TestsmithResult {
     }
 
     fn error(message: &str) -> Self {
-        let c_string = CString::new(message).unwrap_or_else(|_| CString::new("Unknown error").unwrap());
+        let c_string =
+            CString::new(message).unwrap_or_else(|_| CString::new("Unknown error").unwrap());
         TestsmithResult {
             success: 0,
             message: c_string.into_raw(),
@@ -65,7 +65,7 @@ pub extern "C" fn testsmith_result_free(result: *mut TestsmithResult) {
 /// # Arguments
 /// * `source_path` - Null-terminated C string path to source file (used to auto-detect language)
 /// * `structure` - Project structure type: "maven", "gradle", "flat", "same-file"
-/// * `framework` - Test framework: "auto" (auto-detect), "junit", "junit4", "testng", "native", "jest", "pytest"
+/// * `framework` - Test framework: "auto" (auto-detect), "junit", "junit4", "testng", "native", "jest", "vitest", "pytest"
 /// * `create` - Whether to create the test file (1 = yes, 0 = no)
 /// * `dry_run` - Dry run mode (1 = yes, 0 = no)
 ///
@@ -87,12 +87,20 @@ pub extern "C" fn testsmith_find_or_create(
     // Convert C strings to Rust strings
     let source_path_str = match unsafe { CStr::from_ptr(source_path).to_str() } {
         Ok(s) => s,
-        Err(_) => return Box::into_raw(Box::new(TestsmithResult::error("Invalid source path encoding"))),
+        Err(_) => {
+            return Box::into_raw(Box::new(TestsmithResult::error(
+                "Invalid source path encoding",
+            )));
+        }
     };
 
     let structure_str = match unsafe { CStr::from_ptr(structure).to_str() } {
         Ok(s) => s,
-        Err(_) => return Box::into_raw(Box::new(TestsmithResult::error("Invalid structure encoding"))),
+        Err(_) => {
+            return Box::into_raw(Box::new(TestsmithResult::error(
+                "Invalid structure encoding",
+            )));
+        }
     };
 
     // Parse structure type
@@ -115,16 +123,25 @@ pub extern "C" fn testsmith_find_or_create(
     let parsed_framework = if !framework.is_null() {
         match unsafe { CStr::from_ptr(framework).to_str() } {
             Ok(s) => match s {
-                "auto" => None,  // Auto-detect in generator
+                "auto" => None, // Auto-detect in generator
                 "junit" => Some(Framework::JUnit),
                 "junit4" => Some(Framework::JUnit4),
                 "testng" => Some(Framework::TestNG),
                 "native" => Some(Framework::Native),
                 "jest" => Some(Framework::Jest),
+                "vitest" => Some(Framework::Vitest),
                 "pytest" => Some(Framework::Pytest),
-                _ => return Box::into_raw(Box::new(TestsmithResult::error("Invalid framework type"))),
+                _ => {
+                    return Box::into_raw(Box::new(TestsmithResult::error(
+                        "Invalid framework type",
+                    )));
+                }
             },
-            Err(_) => return Box::into_raw(Box::new(TestsmithResult::error("Invalid framework encoding"))),
+            Err(_) => {
+                return Box::into_raw(Box::new(TestsmithResult::error(
+                    "Invalid framework encoding",
+                )));
+            }
         }
     } else {
         None
@@ -155,7 +172,6 @@ pub extern "C" fn testsmith_find_or_create(
         }
     }
 }
-
 
 #[cfg(test)]
 mod tests {

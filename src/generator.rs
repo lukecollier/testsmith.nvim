@@ -1,11 +1,15 @@
 use crate::cache;
 use crate::cli::{Framework, Language, StructureType};
-use crate::config::{framework as config_framework, language as config_language, framework_detector, project_root as config_project_root, structure_detector};
+use crate::config::{
+    framework as config_framework, framework_detector, language as config_language,
+    project_root as config_project_root, structure_detector,
+};
 use crate::error::TestsmithError;
 use crate::file_ops::FileSystem;
 use crate::resolver::maven::MavenResolver;
 use crate::resolver::same_file::SameFileResolver;
 use crate::resolver::traits::StructureResolver;
+use crate::resolver::typescript_jest::TypeScriptJestResolver;
 use crate::template::java_junit::JavaJunitTemplate;
 use crate::template::registry::TemplateRegistry;
 use crate::template::traits::TemplateContext;
@@ -73,6 +77,7 @@ pub fn generate(
                         "TestNG" => Some(Framework::TestNG),
                         "Native" => Some(Framework::Native),
                         "Jest" => Some(Framework::Jest),
+                        "Vitest" => Some(Framework::Vitest),
                         "Pytest" => Some(Framework::Pytest),
                         _ => None,
                     };
@@ -131,10 +136,12 @@ pub fn generate(
     }
 
     // Get the appropriate resolver
-    let resolver: Box<dyn StructureResolver> = match structure {
-        StructureType::Maven | StructureType::Gradle => Box::new(MavenResolver::new()),
-        StructureType::SameFile => Box::new(SameFileResolver::new()),
-        StructureType::Flat => Box::new(MavenResolver::new()), // Use Maven as placeholder for flat
+    let resolver: Box<dyn StructureResolver> = match (language, structure) {
+        (Language::TypeScript, _) => Box::new(TypeScriptJestResolver::new()),
+        (Language::Rust, StructureType::SameFile) => Box::new(SameFileResolver::new()),
+        (_, StructureType::Maven) | (_, StructureType::Gradle) => Box::new(MavenResolver::new()),
+        (_, StructureType::SameFile) => Box::new(MavenResolver::new()),
+        (_, StructureType::Flat) => Box::new(MavenResolver::new()), // Keep existing behavior for non-TS flat projects
     };
 
     // Resolve test file path
@@ -144,7 +151,9 @@ pub fn generate(
     let mut test_exists = false;
     let mut has_test_module = false;
 
-    if structure == StructureType::SameFile {
+    let append_to_source = structure == StructureType::SameFile && language == Language::Rust;
+
+    if append_to_source {
         // For same-file: check if a test module already exists within the file
         if let Ok(content) = fs.read_file(&test_file_path) {
             test_exists = true;
@@ -183,7 +192,7 @@ pub fn generate(
             dry_run: false,
             line_number,
         });
-    } else if test_exists && !has_test_module && structure != StructureType::SameFile {
+    } else if test_exists && !has_test_module && !append_to_source {
         // For non-same-file structures, if file exists but has no tests, return error
         let line_number = if let Ok(content) = fs.read_file(&test_file_path) {
             content
@@ -240,7 +249,7 @@ pub fn generate(
     let content = generator.generate(&context)?;
 
     // Calculate line number of TODO comment for cursor positioning
-    let line_number = if structure == StructureType::SameFile {
+    let line_number = if append_to_source {
         // For same-file: calculate where the test module will be in the existing file
         if let Ok(existing_content) = fs.read_file(&test_file_path) {
             let existing_lines = existing_content.lines().count() as i32;
@@ -268,7 +277,7 @@ pub fn generate(
 
     // Write file (unless dry run)
     if !options.dry_run {
-        if structure == StructureType::SameFile {
+        if append_to_source {
             // For same-file structure, append to existing file
             fs.append_to_file(&test_file_path, &content)?;
         } else {
@@ -311,7 +320,8 @@ mod tests {
         let java_file = PathBuf::from("/src/main/java/Foo.java");
 
         // Create the source file
-        fs.write_file_new(&java_file, "public class Foo {}").unwrap();
+        fs.write_file_new(&java_file, "public class Foo {}")
+            .unwrap();
 
         let options = GeneratorOptions {
             structure: StructureType::Maven,
@@ -331,7 +341,8 @@ mod tests {
         let fs = FileSystem::new_memory();
         let java_file = PathBuf::from("/src/main/java/Foo.java");
 
-        fs.write_file_new(&java_file, "package com.example;\n\npublic class Foo {}").unwrap();
+        fs.write_file_new(&java_file, "package com.example;\n\npublic class Foo {}")
+            .unwrap();
 
         let options = GeneratorOptions {
             structure: StructureType::Maven,
@@ -347,5 +358,59 @@ mod tests {
         let test_file_path_str = result.unwrap().test_file_path;
         let test_file_path = PathBuf::from(&test_file_path_str);
         assert!(!fs.file_exists(&test_file_path));
+    }
+
+    #[test]
+    fn test_typescript_jest_generation_creates_test_file() {
+        let fs = FileSystem::new_memory();
+        let source_file = PathBuf::from("/project/src/foo.ts");
+
+        fs.write_file_new(&source_file, "export const foo = 1;")
+            .unwrap();
+
+        let options = GeneratorOptions {
+            structure: StructureType::Flat,
+            language: Some(Language::TypeScript),
+            framework: Some(Framework::Jest),
+            create: true,
+            dry_run: false,
+        };
+
+        let result = generate(&fs, &source_file, options).unwrap();
+        assert!(result.test_file_path.ends_with("foo.test.ts"));
+
+        let test_file = PathBuf::from(result.test_file_path);
+        assert!(fs.file_exists(&test_file));
+
+        let content = fs.read_file(&test_file).unwrap();
+        assert!(content.contains("describe('foo'"));
+        assert!(content.contains("TODO: Implement test"));
+    }
+
+    #[test]
+    fn test_typescript_vitest_generation_creates_test_file() {
+        let fs = FileSystem::new_memory();
+        let source_file = PathBuf::from("/project/src/foo.ts");
+
+        fs.write_file_new(&source_file, "export const foo = 1;")
+            .unwrap();
+
+        let options = GeneratorOptions {
+            structure: StructureType::Flat,
+            language: Some(Language::TypeScript),
+            framework: Some(Framework::Vitest),
+            create: true,
+            dry_run: false,
+        };
+
+        let result = generate(&fs, &source_file, options).unwrap();
+        assert!(result.test_file_path.ends_with("foo.test.ts"));
+
+        let test_file = PathBuf::from(result.test_file_path);
+        assert!(fs.file_exists(&test_file));
+
+        let content = fs.read_file(&test_file).unwrap();
+        assert!(content.contains("from 'vitest'"));
+        assert!(content.contains("TODO: Implement test"));
     }
 }

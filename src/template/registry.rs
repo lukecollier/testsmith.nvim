@@ -4,6 +4,8 @@ use crate::template::java_junit::JavaJunitTemplate;
 use crate::template::java_junit4::JavaJunit4Template;
 use crate::template::rust_native::RustNativeTemplate;
 use crate::template::traits::TemplateGenerator;
+use crate::template::typescript_jest::TypeScriptJestTemplate;
+use crate::template::typescript_vitest::TypeScriptVitestTemplate;
 use std::collections::HashMap;
 
 pub struct TemplateRegistry {
@@ -31,6 +33,18 @@ impl TemplateRegistry {
         generators.insert(
             (Language::Rust, Framework::Native),
             Box::new(RustNativeTemplate::new()) as Box<dyn TemplateGenerator>,
+        );
+
+        // Register TypeScript/Jest template
+        generators.insert(
+            (Language::TypeScript, Framework::Jest),
+            Box::new(TypeScriptJestTemplate::new()) as Box<dyn TemplateGenerator>,
+        );
+
+        // Register TypeScript/Vitest template
+        generators.insert(
+            (Language::TypeScript, Framework::Vitest),
+            Box::new(TypeScriptVitestTemplate::new()) as Box<dyn TemplateGenerator>,
         );
 
         TemplateRegistry { generators }
@@ -122,5 +136,33 @@ mod tests {
     fn test_registry_does_not_contain_unsupported() {
         let registry = TemplateRegistry::new();
         assert!(!registry.is_supported(Language::Python, Framework::Pytest));
+    }
+
+    #[test]
+    fn test_registry_contains_typescript_jest() {
+        let registry = TemplateRegistry::new();
+        assert!(registry.is_supported(Language::TypeScript, Framework::Jest));
+    }
+
+    #[test]
+    fn test_registry_get_typescript_jest() {
+        let registry = TemplateRegistry::new();
+        let generator = registry.get_generator(Language::TypeScript, Framework::Jest);
+        assert!(generator.is_ok());
+        assert_eq!(generator.unwrap().name(), "TypeScript Jest");
+    }
+
+    #[test]
+    fn test_registry_contains_typescript_vitest() {
+        let registry = TemplateRegistry::new();
+        assert!(registry.is_supported(Language::TypeScript, Framework::Vitest));
+    }
+
+    #[test]
+    fn test_registry_get_typescript_vitest() {
+        let registry = TemplateRegistry::new();
+        let generator = registry.get_generator(Language::TypeScript, Framework::Vitest);
+        assert!(generator.is_ok());
+        assert_eq!(generator.unwrap().name(), "TypeScript Vitest");
     }
 }

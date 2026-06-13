@@ -1,14 +1,15 @@
 use clap::Parser;
-use testsmith_nvim::cli::{Cli, StructureType};
-use testsmith_nvim::file_ops::FileSystem;
-use testsmith_nvim::generator::{generate, GeneratorOptions};
 use std::path::Path;
 use std::process;
+use testsmith_nvim::cli::{Cli, StructureType};
+use testsmith_nvim::file_ops::FileSystem;
+use testsmith_nvim::generator::{GeneratorOptions, generate};
 
 /// Auto-detect the appropriate structure based on file extension
 fn auto_detect_structure(source_file: &Path) -> StructureType {
     match source_file.extension().and_then(|e| e.to_str()) {
         Some("rs") => StructureType::SameFile, // Rust files use same-file structure
+        Some("ts") | Some("tsx") | Some("js") | Some("jsx") => StructureType::Flat,
         _ => StructureType::Maven, // Default to Maven for Java and others
     }
 }
@@ -19,7 +20,9 @@ fn main() {
     let fs = FileSystem::new_os();
 
     // Auto-detect structure if not explicitly provided
-    let structure = cli.structure.unwrap_or_else(|| auto_detect_structure(&cli.source_file));
+    let structure = cli
+        .structure
+        .unwrap_or_else(|| auto_detect_structure(&cli.source_file));
 
     let options = GeneratorOptions {
         structure,

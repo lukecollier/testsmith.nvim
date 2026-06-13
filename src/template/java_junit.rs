@@ -14,12 +14,11 @@ impl JavaJunitTemplate {
 
     /// Extract package name from Java source file
     pub fn extract_package_name(source_path: &Path) -> Result<Option<String>, TestsmithError> {
-        let content = fs::read_to_string(source_path).map_err(|e| {
-            TestsmithError::FileReadError {
+        let content =
+            fs::read_to_string(source_path).map_err(|e| TestsmithError::FileReadError {
                 path: source_path.to_path_buf(),
                 source: e,
-            }
-        })?;
+            })?;
 
         // Look for package declaration: package com.example.foo;
         let package_regex = Regex::new(r"^\s*package\s+([\w\.]+)\s*;").unwrap();

@@ -90,6 +90,9 @@ pub enum Framework {
     #[value(name = "jest")]
     Jest,
 
+    #[value(name = "vitest")]
+    Vitest,
+
     #[value(name = "pytest")]
     Pytest,
 }

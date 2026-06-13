@@ -100,8 +100,15 @@ fn detect_java_gradle_framework(build_gradle: &Path) -> Option<Framework> {
 }
 
 /// Detect test framework from package.json for JavaScript/TypeScript projects
-fn detect_js_framework(package_json: &Path) -> Option<Framework> {
+fn detect_js_framework(package_json: &Path, language: Language) -> Option<Framework> {
     if let Ok(content) = fs::read_to_string(package_json) {
+        if language == Language::TypeScript {
+            // Prefer Vitest for TypeScript when both are present.
+            if content.contains("vitest") {
+                return Some(Framework::Vitest);
+            }
+        }
+
         // Look for Jest
         if content.contains("jest") {
             return Some(Framework::Jest);
@@ -157,7 +164,7 @@ pub fn detect_framework(
         }
         Language::JavaScript | Language::TypeScript => {
             let package_json = project_root.join("package.json");
-            Ok(detect_js_framework(&package_json))
+            Ok(detect_js_framework(&package_json, language))
         }
         Language::Python => {
             // Could implement Python framework detection here
@@ -200,8 +207,7 @@ mod tests {
         )
         .unwrap();
 
-        let framework =
-            detect_java_maven_framework(&pom_xml).expect("Should detect JUnit 5");
+        let framework = detect_java_maven_framework(&pom_xml).expect("Should detect JUnit 5");
         assert_eq!(framework, Framework::JUnit);
     }
 
@@ -221,8 +227,7 @@ mod tests {
         )
         .unwrap();
 
-        let framework =
-            detect_java_maven_framework(&pom_xml).expect("Should detect JUnit 4");
+        let framework = detect_java_maven_framework(&pom_xml).expect("Should detect JUnit 4");
         assert_eq!(framework, Framework::JUnit4);
     }
 
@@ -242,8 +247,7 @@ mod tests {
         )
         .unwrap();
 
-        let framework =
-            detect_java_maven_framework(&pom_xml).expect("Should detect TestNG");
+        let framework = detect_java_maven_framework(&pom_xml).expect("Should detect TestNG");
         assert_eq!(framework, Framework::TestNG);
     }
 
@@ -300,7 +304,28 @@ mod tests {
         )
         .unwrap();
 
-        let framework = detect_js_framework(&package_json).expect("Should detect Jest");
+        let framework =
+            detect_js_framework(&package_json, Language::TypeScript).expect("Should detect Jest");
         assert_eq!(framework, Framework::Jest);
+    }
+
+    #[test]
+    fn test_detect_vitest_for_typescript() {
+        let temp_dir = TempDir::new().unwrap();
+        let package_json = temp_dir.path().join("package.json");
+        let mut file = fs::File::create(&package_json).unwrap();
+        writeln!(
+            file,
+            r#"{{
+            "devDependencies": {{
+                "vitest": "^2.0.0"
+            }}
+        }}"#
+        )
+        .unwrap();
+
+        let framework =
+            detect_js_framework(&package_json, Language::TypeScript).expect("Should detect Vitest");
+        assert_eq!(framework, Framework::Vitest);
     }
 }

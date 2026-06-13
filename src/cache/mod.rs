@@ -127,11 +127,7 @@ pub fn get_cache_entry(
 
 /// Check if a cache entry is stale by comparing modification times of config files
 /// Returns true if any config file is newer than the cached `last_used` time
-pub fn is_cache_stale(
-    project_root: &Path,
-    last_used: u64,
-    config_files: &[&str],
-) -> bool {
+pub fn is_cache_stale(project_root: &Path, last_used: u64, config_files: &[&str]) -> bool {
     for config_file in config_files {
         let path = project_root.join(config_file);
         if path.exists() {
@@ -161,8 +157,14 @@ mod tests {
         let mut cache = ProjectCache::new();
         let root = Path::new("/project/root");
 
-        update_cache_entry(&mut cache, root, "java", &Framework::JUnit4, &StructureType::Gradle)
-            .unwrap();
+        update_cache_entry(
+            &mut cache,
+            root,
+            "java",
+            &Framework::JUnit4,
+            &StructureType::Gradle,
+        )
+        .unwrap();
 
         let entry = get_cache_entry(&cache, root, "java").unwrap();
         assert_eq!(entry.framework, "JUnit4");
@@ -174,8 +176,14 @@ mod tests {
         let mut cache = ProjectCache::new();
         let root = Path::new("/project/root");
 
-        update_cache_entry(&mut cache, root, "java", &Framework::JUnit4, &StructureType::Gradle)
-            .unwrap();
+        update_cache_entry(
+            &mut cache,
+            root,
+            "java",
+            &Framework::JUnit4,
+            &StructureType::Gradle,
+        )
+        .unwrap();
         update_cache_entry(
             &mut cache,
             root,
@@ -227,14 +235,22 @@ mod tests {
         let mut cache = ProjectCache::new();
         let root = Path::new("/project/root");
 
-        update_cache_entry(&mut cache, root, "java", &Framework::JUnit4, &StructureType::Gradle)
-            .unwrap();
+        update_cache_entry(
+            &mut cache,
+            root,
+            "java",
+            &Framework::JUnit4,
+            &StructureType::Gradle,
+        )
+        .unwrap();
 
         let json = serde_json::to_string(&cache).unwrap();
         let deserialized: ProjectCache = serde_json::from_str(&json).unwrap();
 
         assert_eq!(
-            get_cache_entry(&deserialized, root, "java").unwrap().framework,
+            get_cache_entry(&deserialized, root, "java")
+                .unwrap()
+                .framework,
             "JUnit4"
         );
     }

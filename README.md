@@ -49,7 +49,8 @@ Or see [PLUGIN_README.md](markdown/PLUGIN_README.md) for other installation meth
 - ✅ Automatically create test files with JUnit 5 boilerplate
 - ✅ Configurable project structures (Maven, Gradle, same-file, flat)
 - ✅ Configurable languages (Java, Rust, Python, JavaScript, TypeScript)
-- ✅ Configurable test frameworks (JUnit, TestNG, native Rust, Jest, Pytest)
+- ✅ Configurable test frameworks (JUnit, TestNG, native Rust, Jest, Vitest, Pytest)
+- ✅ TypeScript + Jest test file generation
 - ✅ Dry-run mode to preview changes
 - ✅ Fast, zero-overhead operation
 - ✅ Comprehensive error handling
@@ -130,6 +131,8 @@ The CLI uses a modular, extensible architecture:
 - **Template Trait** - Pluggable test boilerplate generation
   - Java JUnit template: Extracts package, generates JUnit test
   - Rust native template: Generates #[cfg(test)] module
+  - TypeScript Jest template: Generates `*.test.ts` boilerplate
+  - TypeScript Vitest template: Generates `*.test.ts` boilerplate with Vitest imports
 - **FileSystem Abstraction** - Supports OS filesystem and in-memory testing
 
 ### Neovim Plugin Design
@@ -283,10 +286,6 @@ cargo build --release
 ## License
 
 MIT License - See LICENSE file
-
-## Credits
-
-Created with ❤️ for Java developers using Neovim.
 
 ## Related Projects
 

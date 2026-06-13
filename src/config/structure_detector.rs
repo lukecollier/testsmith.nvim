@@ -19,8 +19,7 @@ pub fn detect_structure(
 /// Priority: Maven > Gradle > Flat
 fn detect_java_structure(project_root: &Path) -> Result<StructureType, TestsmithError> {
     // Check for Maven structure: src/main/java and src/test/java
-    if project_root.join("src/main/java").exists() && project_root.join("src/test/java").exists()
-    {
+    if project_root.join("src/main/java").exists() && project_root.join("src/test/java").exists() {
         return Ok(StructureType::Maven);
     }
 

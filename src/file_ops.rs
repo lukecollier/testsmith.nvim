@@ -108,9 +108,7 @@ impl FileSystem {
     pub fn file_exists(&self, path: &Path) -> bool {
         match &self.backend {
             FileSystemBackend::Os => path.exists() && path.is_file(),
-            FileSystemBackend::Memory(mem_fs) => {
-                mem_fs.lock().unwrap().file_exists(path)
-            }
+            FileSystemBackend::Memory(mem_fs) => mem_fs.lock().unwrap().file_exists(path),
         }
     }
 
@@ -148,16 +146,14 @@ impl FileSystem {
                     source: e,
                 })
             }
-            FileSystemBackend::Memory(mem_fs) => {
-                mem_fs
-                    .lock()
-                    .unwrap()
-                    .write_file(path, content)
-                    .map_err(|e| TestsmithError::FileWriteError {
-                        path: path.to_path_buf(),
-                        source: std::io::Error::new(std::io::ErrorKind::Other, e),
-                    })
-            }
+            FileSystemBackend::Memory(mem_fs) => mem_fs
+                .lock()
+                .unwrap()
+                .write_file(path, content)
+                .map_err(|e| TestsmithError::FileWriteError {
+                    path: path.to_path_buf(),
+                    source: std::io::Error::new(std::io::ErrorKind::Other, e),
+                }),
         }
     }
 
@@ -168,29 +164,26 @@ impl FileSystem {
                 use std::fs::OpenOptions;
                 use std::io::Write;
 
-                let mut file = OpenOptions::new()
-                    .append(true)
-                    .open(path)
-                    .map_err(|e| TestsmithError::FileWriteError {
+                let mut file = OpenOptions::new().append(true).open(path).map_err(|e| {
+                    TestsmithError::FileWriteError {
                         path: path.to_path_buf(),
                         source: e,
-                    })?;
+                    }
+                })?;
 
                 writeln!(file, "{}", content).map_err(|e| TestsmithError::FileWriteError {
                     path: path.to_path_buf(),
                     source: e,
                 })
             }
-            FileSystemBackend::Memory(mem_fs) => {
-                mem_fs
-                    .lock()
-                    .unwrap()
-                    .append_to_file(path, content)
-                    .map_err(|e| TestsmithError::FileWriteError {
-                        path: path.to_path_buf(),
-                        source: std::io::Error::new(std::io::ErrorKind::Other, e),
-                    })
-            }
+            FileSystemBackend::Memory(mem_fs) => mem_fs
+                .lock()
+                .unwrap()
+                .append_to_file(path, content)
+                .map_err(|e| TestsmithError::FileWriteError {
+                    path: path.to_path_buf(),
+                    source: std::io::Error::new(std::io::ErrorKind::Other, e),
+                }),
         }
     }
 }

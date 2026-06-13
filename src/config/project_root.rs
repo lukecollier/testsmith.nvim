@@ -85,7 +85,10 @@ mod tests {
 
         // Start from deep in the source tree
         let root = find_project_root(&src_dir, Language::Java).unwrap();
-        assert_eq!(root.canonicalize().unwrap(), temp_dir.path().canonicalize().unwrap());
+        assert_eq!(
+            root.canonicalize().unwrap(),
+            temp_dir.path().canonicalize().unwrap()
+        );
     }
 
     #[test]
@@ -98,7 +101,10 @@ mod tests {
         fs::File::create(temp_dir.path().join("build.gradle")).unwrap();
 
         let root = find_project_root(&src_dir, Language::Java).unwrap();
-        assert_eq!(root.canonicalize().unwrap(), temp_dir.path().canonicalize().unwrap());
+        assert_eq!(
+            root.canonicalize().unwrap(),
+            temp_dir.path().canonicalize().unwrap()
+        );
     }
 
     #[test]
@@ -110,7 +116,10 @@ mod tests {
         fs::File::create(temp_dir.path().join("Cargo.toml")).unwrap();
 
         let root = find_project_root(&src_dir, Language::Rust).unwrap();
-        assert_eq!(root.canonicalize().unwrap(), temp_dir.path().canonicalize().unwrap());
+        assert_eq!(
+            root.canonicalize().unwrap(),
+            temp_dir.path().canonicalize().unwrap()
+        );
     }
 
     #[test]
@@ -122,7 +131,10 @@ mod tests {
         fs::File::create(temp_dir.path().join("package.json")).unwrap();
 
         let root = find_project_root(&src_dir, Language::JavaScript).unwrap();
-        assert_eq!(root.canonicalize().unwrap(), temp_dir.path().canonicalize().unwrap());
+        assert_eq!(
+            root.canonicalize().unwrap(),
+            temp_dir.path().canonicalize().unwrap()
+        );
     }
 
     #[test]
@@ -150,7 +162,10 @@ mod tests {
 
         // Starting from subproject source, should find subproject's pom.xml
         let root = find_project_root(&subproject, Language::Java).unwrap();
-        assert_eq!(root.canonicalize().unwrap(), temp_dir.path().join("subproject").canonicalize().unwrap());
+        assert_eq!(
+            root.canonicalize().unwrap(),
+            temp_dir.path().join("subproject").canonicalize().unwrap()
+        );
     }
 
     #[test]
