@@ -40,6 +40,37 @@ impl TypeScriptJestResolver {
         Ok(format!("{base}.test{extension}"))
     }
 
+    fn sibling_test_candidates(source_path: &Path) -> Result<Vec<PathBuf>, TestsmithError> {
+        let file_name = source_path
+            .file_name()
+            .ok_or_else(|| TestsmithError::InvalidPath {
+                path: source_path.to_path_buf(),
+                reason: "File has no name".to_string(),
+            })?
+            .to_str()
+            .ok_or_else(|| TestsmithError::InvalidPath {
+                path: source_path.to_path_buf(),
+                reason: "Filename contains invalid UTF-8".to_string(),
+            })?;
+
+        let (base, extension) = if let Some(stripped) = file_name.strip_suffix(".ts") {
+            (stripped, ".ts")
+        } else if let Some(stripped) = file_name.strip_suffix(".tsx") {
+            (stripped, ".tsx")
+        } else {
+            return Err(TestsmithError::InvalidPath {
+                path: source_path.to_path_buf(),
+                reason: "TypeScript source file must end with .ts or .tsx".to_string(),
+            });
+        };
+
+        let parent = source_path.parent().unwrap_or_else(|| Path::new(""));
+        Ok(vec![
+            parent.join(format!("{base}.test{extension}")),
+            parent.join(format!("{base}.spec{extension}")),
+        ])
+    }
+
     fn transform_path(source_path: &Path) -> Result<PathBuf, TestsmithError> {
         let normalized = source_path.clean();
         let file_name = normalized
@@ -106,6 +137,12 @@ impl StructureResolver for TypeScriptJestResolver {
                 path: source_path.to_path_buf(),
                 reason: "TypeScript/Jest source files must end with .ts or .tsx".to_string(),
             });
+        }
+
+        for candidate in Self::sibling_test_candidates(source_path)? {
+            if fs.file_exists(&candidate) {
+                return Ok(candidate);
+            }
         }
 
         Self::transform_path(source_path)
@@ -181,5 +218,22 @@ mod tests {
             .resolve_test_path(&fs, source, Language::TypeScript)
             .unwrap();
         assert!(result.to_str().unwrap().ends_with("foo.test.ts"));
+    }
+
+    #[test]
+    fn test_resolve_test_path_prefers_existing_sibling_test() {
+        let fs = FileSystem::new_memory();
+        let source = Path::new("src/foo.ts");
+        let existing_test = Path::new("src/foo.test.ts");
+
+        fs.write_file_new(source, "export const foo = 1;").unwrap();
+        fs.write_file_new(existing_test, "describe('foo', () => {});")
+            .unwrap();
+
+        let resolver = TypeScriptJestResolver::new();
+        let result = resolver
+            .resolve_test_path(&fs, source, Language::TypeScript)
+            .unwrap();
+        assert_eq!(result, existing_test);
     }
 }
