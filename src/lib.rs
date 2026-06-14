@@ -5,6 +5,7 @@ pub mod error;
 pub mod ffi;
 pub mod file_ops;
 pub mod generator;
+pub mod new_test;
 pub mod resolver;
 pub mod template;
 

@@ -31,6 +31,10 @@ pub struct Cli {
     #[arg(short, long, default_value = "true")]
     pub create: bool,
 
+    /// Generate a new test snippet instead of creating/finding a file
+    #[arg(long)]
+    pub new_test: bool,
+
     /// Show what would be done without creating files
     #[arg(long)]
     pub dry_run: bool,

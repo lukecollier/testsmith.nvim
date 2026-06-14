@@ -79,6 +79,9 @@ testsmith-nvim src/main/java/com/example/Foo.java -s maven -l java -f junit
 
 # For Rust same-file tests
 testsmith-nvim src/lib.rs -s same-file -l rust -f native
+
+# Generate a new test snippet from the current test file
+testsmith-nvim --new-test src/test/java/com/example/FooTest.java
 ```
 
 ### Neovim Plugin
@@ -87,6 +90,7 @@ Default keybindings:
 
 - `<leader>tf` - Find or create test file
 - `<leader>tv` - Find or create in vertical split
+- `<leader>tn` - Insert a new test snippet
 
 Or use commands:
 
@@ -96,6 +100,7 @@ Or use commands:
 - `:TestsmithFindVertical` - Vertical split
 - `:TestsmithFindHorizontal` - Horizontal split
 - `:TestsmithFindTab` - New tab
+- `:TestsmithNewTest` - Insert a new test snippet
 
 ## Project Structure
 

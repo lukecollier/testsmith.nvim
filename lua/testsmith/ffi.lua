@@ -22,6 +22,11 @@ ffi.cdef[[
     int dry_run
   );
 
+  // Generate a new test snippet for the current test file
+  TestsmithResult* testsmith_generate_new_test(
+    const char* source_path
+  );
+
   // Free result
   void testsmith_result_free(TestsmithResult* result);
 ]]
@@ -156,6 +161,41 @@ function M.find_or_create(source_path, opts)
   local line_number = result.line_number
 
   -- Free the result
+  lib.testsmith_result_free(result)
+
+  return {
+    success = success,
+    message = message,
+    created = created,
+    line_number = line_number,
+  }
+end
+
+--- Generate a new test snippet via FFI
+---@param source_path string Path to current test file
+---@return table Result with fields: success, message, created, line_number
+function M.generate_new_test(source_path)
+  if not load_library() then
+    return {
+      success = false,
+      message = "Testsmith library not found. Make sure libtestsmith_nvim is built and accessible.",
+    }
+  end
+
+  local result = lib.testsmith_generate_new_test(source_path)
+
+  if result == nil then
+    return {
+      success = false,
+      message = "FFI call failed",
+    }
+  end
+
+  local message = ffi.string(result.message)
+  local success = result.success ~= 0
+  local created = result.created ~= 0
+  local line_number = result.line_number
+
   lib.testsmith_result_free(result)
 
   return {

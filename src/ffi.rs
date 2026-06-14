@@ -6,6 +6,7 @@ use crate::cli::{Framework, StructureType};
 use crate::config::language as config_language;
 use crate::file_ops::FileSystem;
 use crate::generator::{GeneratorOptions, generate};
+use crate::new_test::generate_new_test_snippet;
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
 use std::path::Path;
@@ -166,6 +167,32 @@ pub extern "C" fn testsmith_find_or_create(
                 result.line_number,
             )))
         }
+        Err(e) => {
+            let error_msg = format!("Error: {}", e);
+            Box::into_raw(Box::new(TestsmithResult::error(&error_msg)))
+        }
+    }
+}
+
+/// Generate a new test snippet from the current test file.
+///
+/// The returned message contains the snippet text to insert into the buffer.
+#[unsafe(no_mangle)]
+pub extern "C" fn testsmith_generate_new_test(source_path: *const c_char) -> *mut TestsmithResult {
+    let source_path_str = match unsafe { CStr::from_ptr(source_path).to_str() } {
+        Ok(s) => s,
+        Err(_) => {
+            return Box::into_raw(Box::new(TestsmithResult::error(
+                "Invalid source path encoding",
+            )));
+        }
+    };
+
+    let fs = FileSystem::new_os();
+    let source_path_obj = Path::new(source_path_str);
+
+    match generate_new_test_snippet(&fs, source_path_obj) {
+        Ok(snippet) => Box::into_raw(Box::new(TestsmithResult::success(&snippet, false, 0))),
         Err(e) => {
             let error_msg = format!("Error: {}", e);
             Box::into_raw(Box::new(TestsmithResult::error(&error_msg)))

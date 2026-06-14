@@ -33,6 +33,10 @@ vim.api.nvim_create_user_command("TestsmithFindTab", function()
   testsmith.find_or_create_test({ split = "tab" })
 end, { desc = "Find or create test file in new tab" })
 
+vim.api.nvim_create_user_command("TestsmithNewTest", function()
+  testsmith.insert_new_test()
+end, { desc = "Insert a new test snippet" })
+
 -- Auto-setup with defaults (can be overridden by user)
 if not vim.g.testsmith_setup_done then
   testsmith.setup()

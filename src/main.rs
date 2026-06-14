@@ -4,6 +4,7 @@ use std::process;
 use testsmith_nvim::cli::{Cli, StructureType};
 use testsmith_nvim::file_ops::FileSystem;
 use testsmith_nvim::generator::{GeneratorOptions, generate};
+use testsmith_nvim::new_test::generate_new_test_snippet;
 
 /// Auto-detect the appropriate structure based on file extension
 fn auto_detect_structure(source_file: &Path) -> StructureType {
@@ -18,6 +19,19 @@ fn main() {
     let cli = Cli::parse();
 
     let fs = FileSystem::new_os();
+
+    if cli.new_test {
+        match generate_new_test_snippet(&fs, &cli.source_file) {
+            Ok(snippet) => {
+                print!("{}", snippet);
+            }
+            Err(e) => {
+                eprintln!("Error: {}", e);
+                process::exit(1);
+            }
+        }
+        return;
+    }
 
     // Auto-detect structure if not explicitly provided
     let structure = cli

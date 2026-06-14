@@ -18,6 +18,7 @@ M.config = {
   keybinds = {
     find_or_create = "<leader>tf",  -- Find or create test file
     find_or_create_vertical = "<leader>tv",  -- Open in vertical split
+    new_test = "<leader>tn",  -- Insert a new test snippet
   },
 }
 
@@ -45,6 +46,15 @@ function M.setup(opts)
         M.find_or_create_test({ split = "vertical" })
       end,
       { noremap = true, silent = true, desc = "Testsmith: Find or create test file (vertical split)" }
+    )
+  end
+
+  if M.config.keybinds.new_test then
+    vim.keymap.set(
+      "n",
+      M.config.keybinds.new_test,
+      M.insert_new_test,
+      { noremap = true, silent = true, desc = "Testsmith: Insert new test snippet" }
     )
   end
 end
@@ -195,6 +205,76 @@ local function extract_test_path(output)
   -- or "Found test file: /path/to/File.java"
   local match = output:match("([^:]+%.java)%s*$") or output:match("([^:]+%.java)")
   return match
+end
+
+--- Insert generated snippet at the current cursor line
+---@param snippet string
+local function insert_snippet(snippet)
+  local lines = vim.split(snippet, "\n", { plain = true, trimempty = false })
+
+  while #lines > 0 and lines[#lines] == "" do
+    table.remove(lines)
+  end
+
+  if #lines == 0 then
+    return
+  end
+
+  local cursor = vim.api.nvim_win_get_cursor(0)
+  local current_row = cursor[1]
+  local buffer_lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+  local insert_row = #buffer_lines
+
+  -- Prefer inserting after the current test block by finding the next blank line.
+  for idx = current_row, #buffer_lines do
+    if buffer_lines[idx] == "" then
+      insert_row = idx
+      break
+    end
+  end
+
+  local prefix = {}
+  if insert_row > 0 and buffer_lines[insert_row] ~= "" then
+    prefix = { "" }
+  end
+
+  local payload = {}
+  for _, line in ipairs(prefix) do
+    table.insert(payload, line)
+  end
+  for _, line in ipairs(lines) do
+    table.insert(payload, line)
+  end
+
+  vim.api.nvim_buf_set_lines(0, insert_row, insert_row, false, payload)
+  vim.api.nvim_win_set_cursor(0, { insert_row + #prefix + 1, 0 })
+end
+
+--- Generate a new test snippet for the current test file
+---@param source_file string
+---@return string output, integer exit_code, boolean used_ffi
+local function run_new_test(source_file)
+  if M.config.prefer_ffi and ffi_module.is_available() then
+    local result = ffi_module.generate_new_test(source_file)
+
+    if result.success then
+      return result.message, 0, true
+    else
+      if result.message and result.message:find("not found") then
+        vim.notify(
+          "Testsmith library not found. Falling back to CLI.",
+          vim.log.levels.WARN,
+          { title = "Testsmith" }
+        )
+        M.config.prefer_ffi = false
+      end
+    end
+  end
+
+  local output = vim.fn.system(M.config.binary .. " --new-test " .. source_file)
+  local exit_code = vim.v.shell_error
+
+  return output, exit_code, false
 end
 
 --- Find or create test file and open it
@@ -385,6 +465,31 @@ function M.preview_test()
 
   if exit_code == 0 then
     vim.notify(output, vim.log.levels.INFO, { title = "Testsmith (Dry Run)" })
+  else
+    vim.notify("Error: " .. output, vim.log.levels.ERROR, { title = "Testsmith" })
+  end
+end
+
+--- Insert a new test snippet in the current test file
+function M.insert_new_test()
+  local current_file = vim.fn.expand("%:p")
+
+  if current_file == "" then
+    vim.notify("No file open", vim.log.levels.WARN)
+    return
+  end
+
+  if vim.fn.isdirectory(current_file) == 1 then
+    vim.notify("Cannot run testsmith on a directory - please open a file", vim.log.levels.WARN)
+    return
+  end
+
+  local output, exit_code = run_new_test(current_file)
+
+  if exit_code == 0 and output and output ~= "" then
+    vim.schedule(function()
+      insert_snippet(output)
+    end)
   else
     vim.notify("Error: " .. output, vim.log.levels.ERROR, { title = "Testsmith" })
   end

@@ -16,7 +16,9 @@ pub fn detect_language(path: &Path) -> Result<Language, TestsmithError> {
         "rs" => Ok(Language::Rust),
         "py" => Ok(Language::Python),
         "js" => Ok(Language::JavaScript),
+        "jsx" => Ok(Language::JavaScript),
         "ts" => Ok(Language::TypeScript),
+        "tsx" => Ok(Language::TypeScript),
         _ => Err(TestsmithError::UnsupportedLanguage {
             language: extension.to_string(),
         }),
