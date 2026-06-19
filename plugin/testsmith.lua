@@ -37,6 +37,10 @@ vim.api.nvim_create_user_command("TestsmithNewTest", function()
   testsmith.insert_new_test()
 end, { desc = "Insert a new test snippet" })
 
+vim.api.nvim_create_user_command("TestsmithRunTest", function()
+  testsmith.run_test()
+end, { desc = "Run tests for current file" })
+
 -- Auto-setup with defaults (can be overridden by user)
 if not vim.g.testsmith_setup_done then
   testsmith.setup()

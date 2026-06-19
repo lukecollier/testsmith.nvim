@@ -31,6 +31,7 @@ pub fn generate_new_test_snippet(
         (Language::Java, Framework::JUnit4) => generate_java_snippet(&content, false),
         (Language::Java, Framework::TestNG) => generate_java_snippet(&content, false),
         (Language::Rust, Framework::Native) => generate_rust_snippet(&content),
+        (Language::Go, Framework::GoTest) => generate_go_snippet(&content),
         (Language::Python, Framework::Pytest) => generate_python_snippet(&content),
         (Language::JavaScript, Framework::Jest) => generate_js_ts_snippet(&content),
         (Language::TypeScript, Framework::Jest) => generate_js_ts_snippet(&content),
@@ -55,6 +56,7 @@ fn is_supported_test_context(path: &Path, language: Language) -> bool {
     match language {
         Language::Java => file_name.ends_with("Test.java"),
         Language::Rust => true,
+        Language::Go => file_name.ends_with("_test.go"),
         Language::Python => file_name.starts_with("test_") || file_name.ends_with("_test.py"),
         Language::JavaScript => {
             file_name.ends_with(".test.js")
@@ -172,6 +174,22 @@ fn collect_rust_names(content: &str) -> HashSet<String> {
     names
 }
 
+fn collect_go_names(content: &str) -> HashSet<String> {
+    let mut names = HashSet::new();
+    let fn_regex =
+        Regex::new(r"^\s*func\s+(Test[A-Za-z0-9_]*)\s*\(\s*t\s+\*testing\.T\s*\)\s*\{").unwrap();
+
+    for line in content.lines() {
+        if let Some(caps) = fn_regex.captures(line) {
+            if let Some(name) = caps.get(1) {
+                names.insert(name.as_str().to_string());
+            }
+        }
+    }
+
+    names
+}
+
 fn generate_rust_snippet(content: &str) -> String {
     let fn_regex =
         Regex::new(r"^(?P<indent>\s*)fn\s+(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{").unwrap();
@@ -198,6 +216,34 @@ fn generate_rust_snippet(content: &str) -> String {
 
     format!(
         "{indent}#[test]\n{indent}fn {new_name}() {{\n{indent}    // TODO: Implement test\n{indent}}}\n"
+    )
+}
+
+fn generate_go_snippet(content: &str) -> String {
+    let fn_regex = Regex::new(
+        r"^(?P<indent>\s*)func\s+(?P<name>Test[A-Za-z0-9_]*)\s*\(\s*t\s+\*testing\.T\s*\)\s*\{",
+    )
+    .unwrap();
+    let mut indent = String::new();
+    let mut base_name = "TestExample".to_string();
+
+    for line in content.lines() {
+        if let Some(caps) = fn_regex.captures(line) {
+            if let Some(m) = caps.name("indent") {
+                indent = m.as_str().to_string();
+            }
+            if let Some(name) = caps.name("name") {
+                base_name = name.as_str().to_string();
+            }
+            break;
+        }
+    }
+
+    let existing_names = collect_go_names(content);
+    let new_name = next_name(&existing_names, &base_name, "");
+
+    format!(
+        "{indent}func {new_name}(t *testing.T) {{\n{indent}    // TODO: Implement test\n{indent}}}\n"
     )
 }
 
@@ -343,6 +389,21 @@ describe('foo', () => {
     }
 
     #[test]
+    fn test_generate_go_snippet() {
+        let content = r#"
+func TestExample(t *testing.T) {
+    t.Fatal("not implemented")
+}
+"#;
+
+        let snippet = generate_go_snippet(content);
+        assert!(
+            snippet.contains("func TestExample2(t *testing.T)")
+                || snippet.contains("func TestExample3(t *testing.T)")
+        );
+    }
+
+    #[test]
     fn test_generate_new_test_snippet_requires_test_file() {
         let fs = FileSystem::new_memory();
         let file = Path::new("src/main/java/Foo.java");
@@ -350,5 +411,16 @@ describe('foo', () => {
 
         let result = generate_new_test_snippet(&fs, file);
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_generate_new_test_snippet_go() {
+        let fs = FileSystem::new_memory();
+        let file = Path::new("pkg/foo_test.go");
+        fs.write_file_new(file, "package foo\n\nfunc TestExample(t *testing.T) {}")
+            .unwrap();
+
+        let result = generate_new_test_snippet(&fs, file).unwrap();
+        assert!(result.contains("func TestExample2(t *testing.T)"));
     }
 }

@@ -1,3 +1,4 @@
+pub mod go_test;
 pub mod java_junit;
 pub mod java_junit4;
 pub mod registry;

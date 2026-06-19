@@ -1,5 +1,6 @@
 use crate::cli::{Framework, Language};
 use crate::error::TestsmithError;
+use crate::template::go_test::GoTestTemplate;
 use crate::template::java_junit::JavaJunitTemplate;
 use crate::template::java_junit4::JavaJunit4Template;
 use crate::template::rust_native::RustNativeTemplate;
@@ -33,6 +34,12 @@ impl TemplateRegistry {
         generators.insert(
             (Language::Rust, Framework::Native),
             Box::new(RustNativeTemplate::new()) as Box<dyn TemplateGenerator>,
+        );
+
+        // Register Go/standard template
+        generators.insert(
+            (Language::Go, Framework::GoTest),
+            Box::new(GoTestTemplate::new()) as Box<dyn TemplateGenerator>,
         );
 
         // Register TypeScript/Jest template
@@ -104,6 +111,12 @@ mod tests {
     }
 
     #[test]
+    fn test_registry_contains_go_gotest() {
+        let registry = TemplateRegistry::new();
+        assert!(registry.is_supported(Language::Go, Framework::GoTest));
+    }
+
+    #[test]
     fn test_registry_contains_java_junit4() {
         let registry = TemplateRegistry::new();
         assert!(registry.is_supported(Language::Java, Framework::JUnit4));
@@ -123,6 +136,14 @@ mod tests {
         let generator = registry.get_generator(Language::Java, Framework::JUnit4);
         assert!(generator.is_ok());
         assert_eq!(generator.unwrap().name(), "Java JUnit 4");
+    }
+
+    #[test]
+    fn test_registry_get_go_gotest() {
+        let registry = TemplateRegistry::new();
+        let generator = registry.get_generator(Language::Go, Framework::GoTest);
+        assert!(generator.is_ok());
+        assert_eq!(generator.unwrap().name(), "Go Test");
     }
 
     #[test]

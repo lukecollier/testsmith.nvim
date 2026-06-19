@@ -66,7 +66,7 @@ pub extern "C" fn testsmith_result_free(result: *mut TestsmithResult) {
 /// # Arguments
 /// * `source_path` - Null-terminated C string path to source file (used to auto-detect language)
 /// * `structure` - Project structure type: "maven", "gradle", "flat", "same-file"
-/// * `framework` - Test framework: "auto" (auto-detect), "junit", "junit4", "testng", "native", "jest", "vitest", "pytest"
+/// * `framework` - Test framework: "auto" (auto-detect), "junit", "junit4", "testng", "native", "gotest", "jest", "vitest", "pytest"
 /// * `create` - Whether to create the test file (1 = yes, 0 = no)
 /// * `dry_run` - Dry run mode (1 = yes, 0 = no)
 ///
@@ -129,6 +129,7 @@ pub extern "C" fn testsmith_find_or_create(
                 "junit4" => Some(Framework::JUnit4),
                 "testng" => Some(Framework::TestNG),
                 "native" => Some(Framework::Native),
+                "gotest" => Some(Framework::GoTest),
                 "jest" => Some(Framework::Jest),
                 "vitest" => Some(Framework::Vitest),
                 "pytest" => Some(Framework::Pytest),

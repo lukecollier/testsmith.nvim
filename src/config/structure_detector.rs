@@ -10,6 +10,7 @@ pub fn detect_structure(
     match language {
         Language::Java => detect_java_structure(project_root),
         Language::Rust => detect_rust_structure(project_root),
+        Language::Go => Ok(StructureType::Flat),
         Language::JavaScript | Language::TypeScript => detect_js_structure(project_root),
         Language::Python => detect_python_structure(project_root),
     }
@@ -125,6 +126,14 @@ mod tests {
 
         let structure = detect_structure(temp_dir.path(), Language::Rust).unwrap();
         assert_eq!(structure, StructureType::SameFile);
+    }
+
+    #[test]
+    fn test_detect_go_flat_structure() {
+        let temp_dir = TempDir::new().unwrap();
+
+        let structure = detect_structure(temp_dir.path(), Language::Go).unwrap();
+        assert_eq!(structure, StructureType::Flat);
     }
 
     #[test]

@@ -14,6 +14,7 @@ pub fn detect_language(path: &Path) -> Result<Language, TestsmithError> {
     match extension {
         "java" => Ok(Language::Java),
         "rs" => Ok(Language::Rust),
+        "go" => Ok(Language::Go),
         "py" => Ok(Language::Python),
         "js" => Ok(Language::JavaScript),
         "jsx" => Ok(Language::JavaScript),
@@ -32,6 +33,7 @@ pub fn default_framework_for_language(language: Language) -> crate::cli::Framewo
     match language {
         Language::Java => Framework::JUnit,
         Language::Rust => Framework::Native,
+        Language::Go => Framework::GoTest,
         Language::Python => Framework::Pytest,
         Language::JavaScript => Framework::Jest,
         Language::TypeScript => Framework::Jest,
@@ -83,5 +85,11 @@ mod tests {
     fn test_default_framework_rust() {
         let framework = default_framework_for_language(Language::Rust);
         assert_eq!(framework, crate::cli::Framework::Native);
+    }
+
+    #[test]
+    fn test_default_framework_go() {
+        let framework = default_framework_for_language(Language::Go);
+        assert_eq!(framework, crate::cli::Framework::GoTest);
     }
 }

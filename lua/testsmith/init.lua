@@ -19,6 +19,7 @@ M.config = {
     find_or_create = "<leader>tf",  -- Find or create test file
     find_or_create_vertical = "<leader>tv",  -- Open in vertical split
     new_test = "<leader>tn",  -- Insert a new test snippet
+    run_test = "<leader>tr",  -- Run tests for current test file
   },
 }
 
@@ -55,6 +56,15 @@ function M.setup(opts)
       M.config.keybinds.new_test,
       M.insert_new_test,
       { noremap = true, silent = true, desc = "Testsmith: Insert new test snippet" }
+    )
+  end
+
+  if M.config.keybinds.run_test then
+    vim.keymap.set(
+      "n",
+      M.config.keybinds.run_test,
+      M.run_test,
+      { noremap = true, silent = true, desc = "Testsmith: Run current test file" }
     )
   end
 end
@@ -136,6 +146,11 @@ local function auto_detect_structure(file_path)
     return "same-file"
   end
 
+  -- Go files use sibling _test.go files
+  if ext == "go" then
+    return "flat"
+  end
+
   -- Default to configured structure (usually maven for Java)
   return M.config.structure
 end
@@ -154,6 +169,24 @@ local function is_test_file(file_path)
   -- Rust test pattern: foo_test.rs
   if file_name:match("_test%.rs$") then
     return true, "rust_suffix"
+  end
+
+  -- Go test pattern: foo_test.go
+  if file_name:match("_test%.go$") then
+    return true, "go_suffix"
+  end
+
+  -- JavaScript/TypeScript test pattern: foo.test.ts / foo.spec.ts / foo.test.js / foo.spec.js
+  if file_name:match("%.test%.ts$")
+    or file_name:match("%.spec%.ts$")
+    or file_name:match("%.test%.tsx$")
+    or file_name:match("%.spec%.tsx$")
+    or file_name:match("%.test%.js$")
+    or file_name:match("%.spec%.js$")
+    or file_name:match("%.test%.jsx$")
+    or file_name:match("%.spec%.jsx$")
+  then
+    return true, "js_ts_suffix"
   end
 
   return false, nil
@@ -192,6 +225,30 @@ local function find_source_for_test(test_file, test_type)
     if vim.fn.filereadable(same_dir) == 1 then
       return same_dir
     end
+  elseif test_type == "go_suffix" then
+    -- foo_test.go → foo.go
+    local source_name = file_name:gsub("_test%.go$", ".go")
+    local same_dir = dir .. source_name
+
+    if vim.fn.filereadable(same_dir) == 1 then
+      return same_dir
+    end
+  elseif test_type == "js_ts_suffix" then
+    -- foo.test.ts → foo.ts, foo.spec.tsx → foo.tsx
+    local source_name = file_name
+      :gsub("%.test%.tsx$", ".tsx")
+      :gsub("%.spec%.tsx$", ".tsx")
+      :gsub("%.test%.ts$", ".ts")
+      :gsub("%.spec%.ts$", ".ts")
+      :gsub("%.test%.jsx$", ".jsx")
+      :gsub("%.spec%.jsx$", ".jsx")
+      :gsub("%.test%.js$", ".js")
+      :gsub("%.spec%.js$", ".js")
+
+    local same_dir = dir .. source_name
+    if vim.fn.filereadable(same_dir) == 1 then
+      return same_dir
+    end
   end
 
   return nil
@@ -201,10 +258,17 @@ end
 ---@param output string Output from testsmith CLI
 ---@return string|nil test_file_path
 local function extract_test_path(output)
-  -- Look for patterns like "Created test file: /path/to/File.java"
-  -- or "Found test file: /path/to/File.java"
-  local match = output:match("([^:]+%.java)%s*$") or output:match("([^:]+%.java)")
-  return match
+  for line in output:gmatch("[^\r\n]+") do
+    local match = line:match("^Created test file:%s*(.+)%s*$")
+      or line:match("^Would create test file:%s*(.+)%s*$")
+      or line:match("^Found test file:%s*(.+)%s*$")
+
+    if match then
+      return match
+    end
+  end
+
+  return nil
 end
 
 --- Insert generated snippet at the current cursor line
@@ -221,33 +285,34 @@ local function insert_snippet(snippet)
   end
 
   local cursor = vim.api.nvim_win_get_cursor(0)
-  local current_row = cursor[1]
+  local current_row = cursor[1] -- 1-based
   local buffer_lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
-  local insert_row = #buffer_lines
+  local insert_at = #buffer_lines -- 0-based insertion index
+  local cursor_line = nil
 
   -- Prefer inserting after the current test block by finding the next blank line.
   for idx = current_row, #buffer_lines do
     if buffer_lines[idx] == "" then
-      insert_row = idx
+      insert_at = idx
+      cursor_line = idx + 1
       break
     end
   end
 
-  local prefix = {}
-  if insert_row > 0 and buffer_lines[insert_row] ~= "" then
-    prefix = { "" }
+  local payload = {}
+  if insert_at > 0 and buffer_lines[insert_at] ~= "" then
+    table.insert(payload, "")
+    cursor_line = insert_at + 2
+  elseif cursor_line == nil then
+    cursor_line = insert_at + 1
   end
 
-  local payload = {}
-  for _, line in ipairs(prefix) do
-    table.insert(payload, line)
-  end
   for _, line in ipairs(lines) do
     table.insert(payload, line)
   end
 
-  vim.api.nvim_buf_set_lines(0, insert_row, insert_row, false, payload)
-  vim.api.nvim_win_set_cursor(0, { insert_row + #prefix + 1, 0 })
+  vim.api.nvim_buf_set_lines(0, insert_at, insert_at, false, payload)
+  vim.api.nvim_win_set_cursor(0, { cursor_line, 0 })
 end
 
 --- Generate a new test snippet for the current test file
@@ -487,12 +552,73 @@ function M.insert_new_test()
   local output, exit_code = run_new_test(current_file)
 
   if exit_code == 0 and output and output ~= "" then
-    vim.schedule(function()
-      insert_snippet(output)
-    end)
+    insert_snippet(output)
   else
     vim.notify("Error: " .. output, vim.log.levels.ERROR, { title = "Testsmith" })
   end
+end
+
+--- Run tests scoped to the current test file
+function M.run_test()
+  local current_file = vim.fn.expand("%:p")
+
+  if current_file == "" then
+    vim.notify("No file open", vim.log.levels.WARN)
+    return
+  end
+
+  if vim.fn.isdirectory(current_file) == 1 then
+    vim.notify("Cannot run testsmith on a directory - please open a file", vim.log.levels.WARN)
+    return
+  end
+
+  vim.notify("Running tests...", vim.log.levels.INFO, { title = "Testsmith" })
+
+  local output_chunks = {}
+  local error_chunks = {}
+
+  vim.fn.jobstart({ M.config.binary, "--run-test", current_file }, {
+    stdout_buffered = true,
+    stderr_buffered = true,
+
+    on_stdout = function(_, data)
+      for _, line in ipairs(data or {}) do
+        if line ~= "" then
+          table.insert(output_chunks, line)
+        end
+      end
+    end,
+
+    on_stderr = function(_, data)
+      for _, line in ipairs(data or {}) do
+        if line ~= "" then
+          table.insert(error_chunks, line)
+        end
+      end
+    end,
+
+    on_exit = function(_, exit_code)
+      local output = table.concat(output_chunks, "\n")
+      local error_output = table.concat(error_chunks, "\n")
+      local combined = output
+
+      if error_output ~= "" then
+        combined = combined ~= "" and (combined .. "\n" .. error_output) or error_output
+      end
+
+      vim.schedule(function()
+        local status = combined:match("Test result:%s*(%u+)")
+
+        if status == "PASSED" then
+          vim.notify("Tests PASSED", vim.log.levels.INFO, { title = "Testsmith" })
+        elseif status == "FAILED" or exit_code ~= 0 then
+          vim.notify("Tests FAILED", vim.log.levels.ERROR, { title = "Testsmith" })
+        else
+          vim.notify("Could not determine test result", vim.log.levels.WARN, { title = "Testsmith" })
+        end
+      end)
+    end,
+  })
 end
 
 return M

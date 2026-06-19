@@ -17,6 +17,7 @@ fn find_project_root(start_path: &Path) -> Option<PathBuf> {
             || current.join("pom.xml").exists()
             || current.join("build.gradle").exists()
             || current.join("build.gradle.kts").exists()
+            || current.join("go.mod").exists()
             || current.join("package.json").exists()
         {
             return Some(current);
@@ -45,6 +46,15 @@ fn detect_rust_framework(cargo_toml: &Path) -> Option<Framework> {
         // Rust's native test framework is built-in, so just return Native
         // unless we find alternative test frameworks (rarely used)
         Some(Framework::Native)
+    } else {
+        None
+    }
+}
+
+/// Detect test framework from go.mod for Go projects
+fn detect_go_framework(go_mod: &Path) -> Option<Framework> {
+    if fs::read_to_string(go_mod).is_ok() {
+        Some(Framework::GoTest)
     } else {
         None
     }
@@ -136,6 +146,10 @@ pub fn detect_framework(
             let cargo_toml = project_root.join("Cargo.toml");
             Ok(detect_rust_framework(&cargo_toml))
         }
+        Language::Go => {
+            let go_mod = project_root.join("go.mod");
+            Ok(detect_go_framework(&go_mod))
+        }
         Language::Java => {
             // Try Maven first
             let pom_xml = project_root.join("pom.xml");
@@ -189,6 +203,17 @@ mod tests {
         let framework =
             detect_rust_framework(&cargo_toml).expect("Should detect Rust native framework");
         assert_eq!(framework, Framework::Native);
+    }
+
+    #[test]
+    fn test_detect_go_standard() {
+        let temp_dir = TempDir::new().unwrap();
+        let go_mod = temp_dir.path().join("go.mod");
+        let mut file = fs::File::create(&go_mod).unwrap();
+        writeln!(file, "module example.com/test").unwrap();
+
+        let framework = detect_go_framework(&go_mod).expect("Should detect Go test framework");
+        assert_eq!(framework, Framework::GoTest);
     }
 
     #[test]

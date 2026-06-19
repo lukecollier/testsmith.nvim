@@ -6,6 +6,7 @@ pub fn config_files_for_language(language: Language) -> Vec<&'static str> {
     match language {
         Language::Java => vec!["pom.xml", "build.gradle", "build.gradle.kts", "build.sbt"],
         Language::Rust => vec!["Cargo.toml"],
+        Language::Go => vec!["go.mod"],
         Language::JavaScript | Language::TypeScript => vec!["package.json"],
         Language::Python => vec!["pyproject.toml", "setup.py", "requirements.txt"],
     }
@@ -123,6 +124,21 @@ mod tests {
     }
 
     #[test]
+    fn test_find_go_project_root() {
+        let temp_dir = TempDir::new().unwrap();
+        let src_dir = temp_dir.path().join("cmd/app");
+        fs::create_dir_all(&src_dir).unwrap();
+
+        fs::File::create(temp_dir.path().join("go.mod")).unwrap();
+
+        let root = find_project_root(&src_dir, Language::Go).unwrap();
+        assert_eq!(
+            root.canonicalize().unwrap(),
+            temp_dir.path().canonicalize().unwrap()
+        );
+    }
+
+    #[test]
     fn test_find_js_project_root() {
         let temp_dir = TempDir::new().unwrap();
         let src_dir = temp_dir.path().join("src");
@@ -182,5 +198,11 @@ mod tests {
         let files = config_files_for_language(Language::Rust);
         assert_eq!(files.len(), 1);
         assert!(files.contains(&"Cargo.toml"));
+    }
+
+    #[test]
+    fn test_config_files_for_go() {
+        let files = config_files_for_language(Language::Go);
+        assert_eq!(files, vec!["go.mod"]);
     }
 }

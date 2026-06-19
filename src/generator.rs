@@ -6,10 +6,12 @@ use crate::config::{
 };
 use crate::error::TestsmithError;
 use crate::file_ops::FileSystem;
+use crate::resolver::go_test::GoResolver;
 use crate::resolver::maven::MavenResolver;
 use crate::resolver::same_file::SameFileResolver;
 use crate::resolver::traits::StructureResolver;
 use crate::resolver::typescript_jest::TypeScriptJestResolver;
+use crate::template::go_test::GoTestTemplate;
 use crate::template::java_junit::JavaJunitTemplate;
 use crate::template::registry::TemplateRegistry;
 use crate::template::traits::TemplateContext;
@@ -76,6 +78,7 @@ pub fn generate(
                         "JUnit4" => Some(Framework::JUnit4),
                         "TestNG" => Some(Framework::TestNG),
                         "Native" => Some(Framework::Native),
+                        "GoTest" => Some(Framework::GoTest),
                         "Jest" => Some(Framework::Jest),
                         "Vitest" => Some(Framework::Vitest),
                         "Pytest" => Some(Framework::Pytest),
@@ -138,6 +141,7 @@ pub fn generate(
     // Get the appropriate resolver
     let resolver: Box<dyn StructureResolver> = match (language, structure) {
         (Language::TypeScript, _) => Box::new(TypeScriptJestResolver::new()),
+        (Language::Go, _) => Box::new(GoResolver::new()),
         (Language::Rust, StructureType::SameFile) => Box::new(SameFileResolver::new()),
         (_, StructureType::Maven) | (_, StructureType::Gradle) => Box::new(MavenResolver::new()),
         (_, StructureType::SameFile) => Box::new(MavenResolver::new()),
@@ -242,6 +246,12 @@ pub fn generate(
 
         if let Ok(class_name) = JavaJunitTemplate::extract_class_name(source_path) {
             context = context.with_class_name(class_name);
+        }
+    } else if language == Language::Go {
+        if let Ok(content) = fs.read_file(source_path) {
+            if let Some(pkg) = GoTestTemplate::extract_package_name_from_content(&content) {
+                context = context.with_package_name(pkg);
+            }
         }
     }
 
@@ -412,5 +422,34 @@ mod tests {
         let content = fs.read_file(&test_file).unwrap();
         assert!(content.contains("from 'vitest'"));
         assert!(content.contains("TODO: Implement test"));
+    }
+
+    #[test]
+    fn test_go_generation_creates_test_file() {
+        let fs = FileSystem::new_memory();
+        let source_file = PathBuf::from("/project/pkg/foo.go");
+
+        fs.write_file_new(&source_file, "package foo\n\nfunc Foo() {}")
+            .unwrap();
+        fs.write_file_new(&PathBuf::from("/project/go.mod"), "module example.com/foo")
+            .unwrap();
+
+        let options = GeneratorOptions {
+            structure: StructureType::Flat,
+            language: Some(Language::Go),
+            framework: Some(Framework::GoTest),
+            create: true,
+            dry_run: false,
+        };
+
+        let result = generate(&fs, &source_file, options).unwrap();
+        assert!(result.test_file_path.ends_with("foo_test.go"));
+
+        let test_file = PathBuf::from(result.test_file_path);
+        assert!(fs.file_exists(&test_file));
+
+        let content = fs.read_file(&test_file).unwrap();
+        assert!(content.contains("package foo"));
+        assert!(content.contains("func TestExample(t *testing.T)"));
     }
 }

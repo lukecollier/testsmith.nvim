@@ -35,6 +35,10 @@ pub struct Cli {
     #[arg(long)]
     pub new_test: bool,
 
+    /// Run tests scoped to the current test file
+    #[arg(long)]
+    pub run_test: bool,
+
     /// Show what would be done without creating files
     #[arg(long)]
     pub dry_run: bool,
@@ -67,6 +71,9 @@ pub enum Language {
     #[value(name = "rust")]
     Rust,
 
+    #[value(name = "go")]
+    Go,
+
     #[value(name = "python")]
     Python,
 
@@ -90,6 +97,9 @@ pub enum Framework {
 
     #[value(name = "native")]
     Native,
+
+    #[value(name = "gotest")]
+    GoTest,
 
     #[value(name = "jest")]
     Jest,

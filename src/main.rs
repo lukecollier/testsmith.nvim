@@ -5,11 +5,13 @@ use testsmith_nvim::cli::{Cli, StructureType};
 use testsmith_nvim::file_ops::FileSystem;
 use testsmith_nvim::generator::{GeneratorOptions, generate};
 use testsmith_nvim::new_test::generate_new_test_snippet;
+use testsmith_nvim::test_runner::{TestStatus, run_tests_for_file};
 
 /// Auto-detect the appropriate structure based on file extension
 fn auto_detect_structure(source_file: &Path) -> StructureType {
     match source_file.extension().and_then(|e| e.to_str()) {
         Some("rs") => StructureType::SameFile, // Rust files use same-file structure
+        Some("go") => StructureType::Flat,
         Some("ts") | Some("tsx") | Some("js") | Some("jsx") => StructureType::Flat,
         _ => StructureType::Maven, // Default to Maven for Java and others
     }
@@ -24,6 +26,24 @@ fn main() {
         match generate_new_test_snippet(&fs, &cli.source_file) {
             Ok(snippet) => {
                 print!("{}", snippet);
+            }
+            Err(e) => {
+                eprintln!("Error: {}", e);
+                process::exit(1);
+            }
+        }
+        return;
+    }
+
+    if cli.run_test {
+        match run_tests_for_file(&cli.source_file) {
+            Ok(result) => {
+                println!("Test result: {}", result.status.as_str());
+                println!("Command: {}", result.command);
+
+                if result.status == TestStatus::Failed {
+                    process::exit(1);
+                }
             }
             Err(e) => {
                 eprintln!("Error: {}", e);

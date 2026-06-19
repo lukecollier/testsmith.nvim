@@ -8,6 +8,7 @@ pub mod generator;
 pub mod new_test;
 pub mod resolver;
 pub mod template;
+pub mod test_runner;
 
 pub use error::TestsmithError;
 pub use file_ops::FileSystem;
